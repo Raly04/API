@@ -1,0 +1,16 @@
+version: "2"
+linters:
+  settings:
+    errcheck:
+      # Best-effort cleanup on error paths: the original error is what matters.
+      exclude-functions:
+        - os.Remove
+        - os.RemoveAll
+        - (*os.File).Close
+        - (io.ReadCloser).Close
+        - (io.Closer).Close
+        - (*github.com/CalebQ42/squashfs.File).Close
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (*debug/elf.File).Close

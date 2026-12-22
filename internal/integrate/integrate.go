@@ -42,24 +42,11 @@ func Install(ctx context.Context, p state.Paths, st *state.State, file string, o
 	if err != nil {
 		return "", err
 	}
-	df, err := desktop.Parse(info.Desktop)
+	id, name, err := ResolveID(info, file, opt.ID)
 	if err != nil {
-		return "", fmt.Errorf("%s: embedded %s: %w", file, info.DesktopName, err)
+		return "", err
 	}
-	name, _ := df.Get(desktop.MainGroup, "Name")
-	id := opt.ID
-	if id == "" {
-		id = Slug(name)
-	}
-	if id == "" {
-		id = Slug(strings.TrimSuffix(filepath.Base(file), filepath.Ext(file)))
-	}
-	if id == "" || Slug(id) != id {
-		return "", fmt.Errorf("invalid id %q (allowed: a-z, 0-9, -)", id)
-	}
-	if name == "" {
-		name = id
-	}
+	df, _ := desktop.Parse(info.Desktop) // already validated by ResolveID
 	dest := filepath.Join(p.AppsDir, id+".AppImage")
 
 	var keepSource *state.Source
@@ -109,6 +96,30 @@ func Install(ctx context.Context, p state.Paths, st *state.State, file string, o
 	st.Apps[id] = app
 	RefreshCaches(p)
 	return id, nil
+}
+
+// ResolveID returns the id and display name for an AppImage: override if
+// given, else the slug of the embedded Name=, else of the file name.
+func ResolveID(info *appimage.Info, file, override string) (id, name string, err error) {
+	df, err := desktop.Parse(info.Desktop)
+	if err != nil {
+		return "", "", fmt.Errorf("%s: embedded %s: %w", file, info.DesktopName, err)
+	}
+	name, _ = df.Get(desktop.MainGroup, "Name")
+	id = override
+	if id == "" {
+		id = Slug(name)
+	}
+	if id == "" {
+		id = Slug(strings.TrimSuffix(filepath.Base(file), filepath.Ext(file)))
+	}
+	if id == "" || Slug(id) != id {
+		return "", "", fmt.Errorf("invalid id %q (allowed: a-z, 0-9, -)", id)
+	}
+	if name == "" {
+		name = id
+	}
+	return id, name, nil
 }
 
 // place moves (or copies when keep) src to dest, through a temp file so dest

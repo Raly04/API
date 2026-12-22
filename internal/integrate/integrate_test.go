@@ -232,3 +232,20 @@ func TestRemove(t *testing.T) {
 		t.Fatal("keepFile: AppImage deleted")
 	}
 }
+
+func TestResolveID(t *testing.T) {
+	info := &appimage.Info{Desktop: []byte("[Desktop Entry]\nName=SSH Pilot\n")}
+	if id, name, err := ResolveID(info, "/x/ssh_pilot.appimage", ""); err != nil || id != "ssh-pilot" || name != "SSH Pilot" {
+		t.Fatalf("got %q %q %v", id, name, err)
+	}
+	if id, _, _ := ResolveID(info, "/x/a.AppImage", "custom"); id != "custom" {
+		t.Fatalf("override: %q", id)
+	}
+	if _, _, err := ResolveID(info, "/x/a.AppImage", "Bad Id"); err == nil {
+		t.Fatal("invalid override accepted")
+	}
+	noName := &appimage.Info{Desktop: []byte("[Desktop Entry]\nType=Application\n")}
+	if id, name, _ := ResolveID(noName, "/x/My_Tool.AppImage", ""); id != "my-tool" || name != "my-tool" {
+		t.Fatalf("from filename: %q %q", id, name)
+	}
+}
