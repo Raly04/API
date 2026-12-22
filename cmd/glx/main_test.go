@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"glx/internal/integrate"
+	"glx/internal/selfupdate"
 	"glx/internal/source"
 	"glx/internal/state"
 	"glx/internal/testutil"
@@ -211,5 +212,56 @@ func TestFlagsAfterArgs(t *testing.T) {
 	}
 	if _, err := os.Stat(f); err != nil {
 		t.Fatal("--keep after positional ignored")
+	}
+}
+
+func TestVersionShowsCommit(t *testing.T) {
+	old := commit
+	commit = "abc1234"
+	t.Cleanup(func() { commit = old })
+	if _, out, _ := glx(t, "", "version"); !strings.Contains(out, "(abc1234)") {
+		t.Fatalf("version = %q", out)
+	}
+}
+
+func fakeSelfUpdate(t *testing.T, res selfupdate.Result) *selfupdate.Options {
+	var got selfupdate.Options
+	old := runSelfUpdate
+	runSelfUpdate = func(_ context.Context, o selfupdate.Options) (selfupdate.Result, error) {
+		got = o
+		return res, nil
+	}
+	t.Cleanup(func() { runSelfUpdate = old })
+	return &got
+}
+
+func TestSelfUpdateRepoPrecedence(t *testing.T) {
+	root := setup(t)
+	got := fakeSelfUpdate(t, selfupdate.Result{})
+	t.Setenv("GLX_REPO", "")
+	glx(t, "", "self-update")
+	if got.Repo != "https://github.com/Raly04/API.git" || got.CacheDir != filepath.Join(root, "cache", "glx") || got.Run == nil {
+		t.Fatalf("default: %+v", got)
+	}
+	t.Setenv("GLX_REPO", "https://env/r.git")
+	glx(t, "", "self-update")
+	if got.Repo != "https://env/r.git" {
+		t.Fatalf("env: %q", got.Repo)
+	}
+	glx(t, "", "self-update", "--repo", "https://flag/r.git")
+	if got.Repo != "https://flag/r.git" {
+		t.Fatalf("flag: %q", got.Repo)
+	}
+}
+
+func TestSelfUpdateMessages(t *testing.T) {
+	setup(t)
+	fakeSelfUpdate(t, selfupdate.Result{Old: "abc1234", New: "abc1234"})
+	if c, out, _ := glx(t, "", "self-update"); c != 0 || !strings.Contains(out, "déjà à jour (abc1234)") {
+		t.Fatalf("up to date: %d %q", c, out)
+	}
+	fakeSelfUpdate(t, selfupdate.Result{Old: "abc1234", New: "def5678", Updated: true})
+	if c, out, _ := glx(t, "", "self-update"); c != 0 || !strings.Contains(out, "abc1234 → def5678") {
+		t.Fatalf("updated: %d %q", c, out)
 	}
 }

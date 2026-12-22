@@ -7,12 +7,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"text/tabwriter"
 
 	"glx/internal/appimage"
 	"glx/internal/doctor"
 	"glx/internal/integrate"
+	"glx/internal/selfupdate"
 	"glx/internal/source"
 	"glx/internal/state"
 	"glx/internal/update"
@@ -400,4 +402,46 @@ func (c *cli) doctor(args []string) error {
 		fmt.Fprintln(c.out, "Corrections appliquées.")
 		return nil
 	})
+}
+
+const defaultRepo = "https://github.com/Raly04/API.git"
+
+func (c *cli) selfUpdate(args []string) error {
+	fs := flag.NewFlagSet("self-update", flag.ContinueOnError)
+	repo := fs.String("repo", "", "")
+	if pos, err := parse(fs, args); err != nil {
+		return err
+	} else if len(pos) > 0 {
+		return errUsage{"usage : glx self-update [--repo URL]"}
+	}
+	if *repo == "" {
+		*repo = os.Getenv("GLX_REPO")
+	}
+	if *repo == "" {
+		*repo = defaultRepo
+	}
+	p, err := state.PathsFromEnv()
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(c.out, "Récupération de %s (branche main)…\n", *repo)
+	res, err := runSelfUpdate(context.Background(), selfupdate.Options{
+		Repo: *repo, CacheDir: p.CacheDir, Commit: commit, Executable: exe, Run: selfupdate.Exec,
+	})
+	if err != nil {
+		return err
+	}
+	if !res.Updated {
+		fmt.Fprintf(c.out, "glx est déjà à jour (%s).\n", res.New)
+		return nil
+	}
+	fmt.Fprintf(c.out, "glx mis à jour : %s → %s\n", res.Old, res.New)
+	return nil
 }

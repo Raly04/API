@@ -1,5 +1,5 @@
 # Paquet glx : `nix-build` → ./result/bin/glx
-{ pkgs ? import <nixpkgs> { } }:
+{ pkgs ? import <nixpkgs> { }, commit ? "unknown" }:
 
 pkgs.buildGoModule {
   pname = "glx";
@@ -15,6 +15,6 @@ pkgs.buildGoModule {
   vendorHash = "sha256-eBjmHoPi+Gp8tAvljQLqzenU034/xzguZuWxdDIkEbY=";
   subPackages = [ "cmd/glx" ];
   env.CGO_ENABLED = 0;
-  ldflags = [ "-s" "-w" ];
+  ldflags = [ "-s" "-w" "-X main.commit=${commit}" ];
   meta.mainProgram = "glx";
 }

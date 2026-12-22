@@ -12,7 +12,7 @@ Gestionnaire d'AppImage en ligne de commande, alternative fiable à Gear Lever.
 
 ```bash
 nix-build            # → ./result/bin/glx
-nix-env -f . -i      # ou : ajouter (import /chemin/vers/glx {}) à environment.systemPackages
+nix --extra-experimental-features nix-command profile add $(nix-build --no-out-link --argstr commit $(git rev-parse --short HEAD))
 ```
 
 ## Développement
@@ -39,7 +39,10 @@ glx update emdash                                      # ou : glx update --all -
 glx remove emdash                                      # --keep-file pour garder l'AppImage
 glx doctor                                             # diagnostic (ne modifie rien)
 glx doctor --fix                                       # adopte les AppImage de ~/AppImages, nettoie les entrées d'autres outils
+glx self-update                                        # met glx lui-même à jour depuis GitHub (main)
 ```
+
+`glx self-update` clone la branche `main` du dépôt (`--repo` ou `GLX_REPO` pour en choisir un autre), la compile avec `nix-build` puis remplace l'entrée `glx` de votre profil Nix. Si l'installation échoue, l'ancienne version est réinstallée.
 
 Les AppImage qui embarquent leurs infos de mise à jour (`gh-releases-zsync|…`) sont détectées automatiquement ; pour les autres, `glx source`.
 

@@ -26,12 +26,12 @@ var ErrNotAppImage = errors.New("not an AppImage")
 
 // Info is what glx needs from an AppImage.
 type Info struct {
-	Type         int
-	UpdateInfo   string
-	DesktopName  string
-	Desktop      []byte
-	Icon         []byte
-	IconExt      string // "png" or "svg"
+	Type        int
+	UpdateInfo  string
+	DesktopName string
+	Desktop     []byte
+	Icon        []byte
+	IconExt     string // "png" or "svg"
 	// AppStreamVersion is the newest <release version> of the AppStream
 	// metainfo, "" when absent or unreadable.
 	AppStreamVersion string

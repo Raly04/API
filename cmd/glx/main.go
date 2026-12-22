@@ -11,16 +11,21 @@ import (
 	"os"
 	"strings"
 
+	"glx/internal/selfupdate"
 	"glx/internal/source"
 	"glx/internal/update"
 )
 
-var version = "0.1.0"
+var (
+	version = "0.1.0"
+	commit  = "unknown" // set at build time: -X main.commit=<git short hash>
+)
 
 // Replaceable in tests.
 var (
-	newLatester = func() update.Latester { return source.NewGitHub() }
-	httpClient  *http.Client // nil → update.Apply default
+	newLatester   = func() update.Latester { return source.NewGitHub() }
+	httpClient    *http.Client // nil → update.Apply default
+	runSelfUpdate = selfupdate.Run
 )
 
 const usage = `glx — gestionnaire d'AppImage
@@ -34,9 +39,11 @@ Usage :
   glx check [id…] [--json]
   glx update <id…> | --all [--yes]
   glx doctor [--fix] [--yes]
+  glx self-update [--repo URL]   met glx lui-même à jour depuis son dépôt git
   glx version
 
-Variables : GLX_APPS_DIR (défaut ~/AppImages), GITHUB_TOKEN (limite de l'API GitHub).
+Variables : GLX_APPS_DIR (défaut ~/AppImages), GITHUB_TOKEN (limite de l'API GitHub),
+            GLX_REPO (dépôt de glx pour self-update).
 `
 
 // errUsage marks command-line mistakes (exit code 2).
@@ -64,12 +71,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	cmds := map[string]func([]string) error{
 		"add": c.add, "list": c.list, "info": c.info, "remove": c.remove, "source": c.source,
-		"check": c.check, "update": c.update, "doctor": c.doctor,
+		"check": c.check, "update": c.update, "doctor": c.doctor, "self-update": c.selfUpdate,
 	}
 	var err error
 	switch name := args[0]; name {
 	case "version", "--version":
-		fmt.Fprintln(stdout, "glx", version)
+		fmt.Fprintf(stdout, "glx %s (%s)\n", version, commit)
 		return 0
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
