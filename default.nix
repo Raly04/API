@@ -15,6 +15,10 @@ pkgs.buildGoModule {
   vendorHash = "sha256-eBjmHoPi+Gp8tAvljQLqzenU034/xzguZuWxdDIkEbY=";
   subPackages = [ "cmd/glx" ];
   env.CGO_ENABLED = 0;
-  ldflags = [ "-s" "-w" "-X main.commit=${commit}" ];
+  ldflags = [
+    "-s" "-w" "-X main.commit=${commit}"
+    # Rafraîchit le menu après chaque installation, même sans desktop-file-utils dans le PATH.
+    "-X glx/internal/integrate.UpdateDesktopDatabase=${pkgs.desktop-file-utils}/bin/update-desktop-database"
+  ];
   meta.mainProgram = "glx";
 }

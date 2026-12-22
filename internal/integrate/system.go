@@ -23,9 +23,24 @@ func Wrapper() string {
 	return ""
 }
 
+// UpdateDesktopDatabase is the absolute path of update-desktop-database, set
+// at build time (default.nix) so the menu refreshes even when the tool is not
+// on PATH. Empty: look it up on PATH.
+var UpdateDesktopDatabase = ""
+
+// tool returns builtin when it is executable, else name looked up on PATH.
+func tool(builtin, name string) (string, error) {
+	if builtin != "" {
+		if _, err := os.Stat(builtin); err == nil {
+			return builtin, nil
+		}
+	}
+	return exec.LookPath(name)
+}
+
 // RefreshCaches updates the desktop and icon caches; failures are ignored.
 func RefreshCaches(p state.Paths) {
-	if bin, err := exec.LookPath("update-desktop-database"); err == nil {
+	if bin, err := tool(UpdateDesktopDatabase, "update-desktop-database"); err == nil {
 		_ = exec.Command(bin, p.ApplicationsDir).Run()
 	}
 	if bin, err := exec.LookPath("gtk-update-icon-cache"); err == nil {
