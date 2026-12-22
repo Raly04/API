@@ -3,7 +3,7 @@
 
 pkgs.buildGoModule {
   pname = "glx";
-  version = "0.1.0";
+  version = "0.2.0";
   # Exclut le cache Go local (.go/) et les fichiers de travail (.superpowers/).
   src = pkgs.lib.cleanSourceWith {
     src = pkgs.lib.cleanSource ./.;
