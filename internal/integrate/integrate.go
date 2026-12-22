@@ -82,6 +82,9 @@ func Install(ctx context.Context, p state.Paths, st *state.State, file string, o
 		return "", err
 	}
 	app.Version, _ = df.Get(desktop.MainGroup, "X-AppImage-Version")
+	if app.Version == "" {
+		app.Version = info.AppStreamVersion
+	}
 	app.InstalledAt = time.Now().UTC()
 	switch {
 	case opt.Source != nil:

@@ -7,6 +7,7 @@ import (
 	"context"
 	"debug/elf"
 	"encoding/binary"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -31,7 +32,10 @@ type Info struct {
 	Desktop      []byte
 	Icon         []byte
 	IconExt      string // "png" or "svg"
-	UsedFallback bool
+	// AppStreamVersion is the newest <release version> of the AppStream
+	// metainfo, "" when absent or unreadable.
+	AppStreamVersion string
+	UsedFallback     bool
 }
 
 // Check verifies the ELF and AppImage magic and returns the AppImage type (1 or 2).
@@ -173,6 +177,7 @@ func fill(info *Info, fsys fs.FS, read func(string) ([]byte, error)) error {
 	if info.Desktop, err = read(matches[0]); err != nil {
 		return err
 	}
+	info.AppStreamVersion = appStreamVersion(fsys, read)
 	candidates := []string{".DirIcon"}
 	if df, err := desktop.Parse(info.Desktop); err == nil {
 		if icon, ok := df.Get(desktop.MainGroup, "Icon"); ok && icon != "" {
@@ -195,4 +200,27 @@ func iconExt(data []byte) string {
 		return "svg"
 	}
 	return "png"
+}
+
+// appStreamVersion returns the first <release version> (AppStream lists
+// releases newest first) from usr/share/metainfo or the legacy appdata dir.
+func appStreamVersion(fsys fs.FS, read func(string) ([]byte, error)) string {
+	for _, pattern := range []string{"usr/share/metainfo/*.xml", "usr/share/appdata/*.xml"} {
+		matches, _ := fs.Glob(fsys, pattern)
+		for _, m := range matches {
+			data, err := read(m)
+			if err != nil {
+				continue
+			}
+			var c struct {
+				Releases []struct {
+					Version string `xml:"version,attr"`
+				} `xml:"releases>release"`
+			}
+			if xml.Unmarshal(data, &c) == nil && len(c.Releases) > 0 && c.Releases[0].Version != "" {
+				return c.Releases[0].Version
+			}
+		}
+	}
+	return ""
 }

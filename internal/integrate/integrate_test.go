@@ -264,3 +264,22 @@ func TestIconDirIsStandardHicolorSize(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallVersionFromAppStream(t *testing.T) {
+	meta := `<component><releases><release version="6.6.6"/></releases></component>`
+	p, st, dl := env(t, "")
+	src := testutil.BuildAppImage(t, dl, "s.AppImage", testutil.FakeApp{Name: "SSH Pilot", Metainfo: meta})
+	if _, err := Install(context.Background(), p, st, src, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if v := st.Apps["ssh-pilot"].Version; v != "6.6.6" {
+		t.Fatalf("version = %q, want 6.6.6 from AppStream", v)
+	}
+	src = testutil.BuildAppImage(t, dl, "e.AppImage", testutil.FakeApp{Name: "Emdash", Version: "1.2.22", Metainfo: meta})
+	if _, err := Install(context.Background(), p, st, src, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if v := st.Apps["emdash"].Version; v != "1.2.22" {
+		t.Fatalf("X-AppImage-Version must win, got %q", v)
+	}
+}

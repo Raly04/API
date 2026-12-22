@@ -115,3 +115,33 @@ func TestExtractRelativeNonExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+const sshPilotMetainfo = `<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mfat.sshpilot</id>
+  <releases>
+    <release version="6.6.6" date="2026-12-22"><description><p>x</p></description></release>
+    <release version="6.6.5" date="2026-12-21"/>
+  </releases>
+</component>`
+
+func TestInspectAppStreamVersion(t *testing.T) {
+	dir := t.TempDir()
+	p := testutil.BuildAppImage(t, dir, "s.AppImage", testutil.FakeApp{Name: "SSH Pilot", Metainfo: sshPilotMetainfo})
+	info, err := Inspect(context.Background(), p)
+	if err != nil || info.AppStreamVersion != "6.6.6" {
+		t.Fatalf("AppStreamVersion = %q, err %v", info.AppStreamVersion, err)
+	}
+	q := testutil.BuildAppImage(t, dir, "o.AppImage", testutil.FakeApp{Name: "Old", Metainfo: sshPilotMetainfo, MetainfoPath: "usr/share/appdata/old.appdata.xml"})
+	if info, err := Inspect(context.Background(), q); err != nil || info.AppStreamVersion != "6.6.6" {
+		t.Fatalf("appdata: %+v %v", info, err)
+	}
+	r := testutil.BuildAppImage(t, dir, "n.AppImage", testutil.FakeApp{Name: "None"})
+	if info, err := Inspect(context.Background(), r); err != nil || info.AppStreamVersion != "" {
+		t.Fatalf("none: %+v %v", info, err)
+	}
+	bad := testutil.BuildAppImage(t, dir, "b.AppImage", testutil.FakeApp{Name: "Bad", Metainfo: "<component><releases"})
+	if _, err := Inspect(context.Background(), bad); err != nil {
+		t.Fatalf("broken metainfo must not fail Inspect: %v", err)
+	}
+}

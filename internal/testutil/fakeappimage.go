@@ -22,6 +22,8 @@ type FakeApp struct {
 	IconExt                         string // "png" (default) or "svg"
 	Type                            int    // 2 (default) or 1
 	BadPayload                      bool   // random bytes instead of squashfs
+	Metainfo                        string // AppStream XML, written to MetainfoPath
+	MetainfoPath                    string // default usr/share/metainfo/<slug>.metainfo.xml
 }
 
 // PNG returns a valid w×h PNG image.
@@ -94,6 +96,14 @@ func squashfs(t *testing.T, a FakeApp) []byte {
 	must(t, os.WriteFile(filepath.Join(root, slug+"."+a.IconExt), a.Icon, 0o644))
 	must(t, os.Symlink(slug+"."+a.IconExt, filepath.Join(root, ".DirIcon")))
 	must(t, os.WriteFile(filepath.Join(root, "AppRun"), []byte("#!/bin/sh\n"), 0o755))
+	if a.Metainfo != "" {
+		mp := a.MetainfoPath
+		if mp == "" {
+			mp = "usr/share/metainfo/" + slug + ".metainfo.xml"
+		}
+		must(t, os.MkdirAll(filepath.Join(root, filepath.Dir(mp)), 0o755))
+		must(t, os.WriteFile(filepath.Join(root, mp), []byte(a.Metainfo), 0o644))
+	}
 	out := filepath.Join(tmp, "out.sqfs")
 	if msg, err := exec.Command("mksquashfs", root, out, "-noappend", "-quiet").CombinedOutput(); err != nil {
 		t.Fatalf("mksquashfs: %v: %s", err, msg)
