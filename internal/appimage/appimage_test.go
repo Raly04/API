@@ -98,3 +98,20 @@ func TestInspectFallback(t *testing.T) {
 		t.Fatalf("info = %+v", info)
 	}
 }
+
+// Important #1: the fallback must work for relative paths and files without +x.
+func TestExtractRelativeNonExecutable(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\n[ \"$1\" = --appimage-extract ] || exit 3\nmkdir -p squashfs-root && echo '[Desktop Entry]' > squashfs-root/x.desktop\n"
+	if err := os.WriteFile(filepath.Join(dir, "Foo.AppImage"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	out := t.TempDir()
+	if err := Extract(context.Background(), "Foo.AppImage", out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "squashfs-root", "x.desktop")); err != nil {
+		t.Fatal(err)
+	}
+}

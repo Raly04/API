@@ -3,7 +3,10 @@ package appimage
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 )
 
@@ -13,7 +16,14 @@ import (
 var Extract = func(ctx context.Context, appimage, dir string) error {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, appimage, "--appimage-extract")
+	// Run an executable copy by absolute path: the user's file may be
+	// relative to another directory or lack the execute bit.
+	exe := filepath.Join(dir, ".glx-extract.AppImage")
+	if err := copyExecutable(appimage, exe); err != nil {
+		return err
+	}
+	defer os.Remove(exe)
+	cmd := exec.CommandContext(ctx, exe, "--appimage-extract")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("--appimage-extract: %w: %s", err, tail(out))
@@ -26,4 +36,21 @@ func tail(b []byte) string {
 		b = b[len(b)-300:]
 	}
 	return string(b)
+}
+
+func copyExecutable(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
