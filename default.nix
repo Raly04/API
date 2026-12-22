@@ -12,7 +12,7 @@ pkgs.buildGoModule {
   };
   # À recalculer quand go.mod change : mettre pkgs.lib.fakeHash,
   # lancer nix-build, recopier le hash "got:".
-  vendorHash = "sha256-1QiqPYRYDQLn8+HcAlhqK0jTtbZOCjgSngmWwjkpTNg=";
+  vendorHash = "sha256-eBjmHoPi+Gp8tAvljQLqzenU034/xzguZuWxdDIkEbY=";
   subPackages = [ "cmd/glx" ];
   env.CGO_ENABLED = 0;
   ldflags = [ "-s" "-w" ];

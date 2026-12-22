@@ -2,7 +2,10 @@ module glx
 
 go 1.27.4
 
-require github.com/CalebQ42/squashfs v1.4.1
+require (
+	github.com/CalebQ42/squashfs v1.4.1
+	golang.org/x/mod v0.44.0
+)
 
 require (
 	github.com/klauspost/compress v1.18.0 // indirect
