@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"glx/internal/appimage"
 	"glx/internal/integrate"
 	"glx/internal/state"
 	"glx/internal/testutil"
@@ -175,4 +176,50 @@ func TestScanMissingFile(t *testing.T) {
 	if _, err := os.Stat(desk); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("desktop kept")
 	}
+}
+
+// Important #3: adopting a leftover must never overwrite an app glx manages.
+func TestFixDoesNotOverwriteManagedApp(t *testing.T) {
+	p, st := setup(t)
+	f := testutil.BuildAppImage(t, t.TempDir(), "e.AppImage", testutil.FakeApp{Name: "Emdash", Version: "2.0.0"})
+	if _, err := integrate.Install(context.Background(), p, st, f, integrate.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	managed, _ := os.ReadFile(st.Apps["emdash"].Path)
+	old := testutil.BuildAppImage(t, p.AppsDir, "Emdash-1.0.AppImage", testutil.FakeApp{Name: "Emdash", Version: "1.0.0"})
+	issues, _ := Scan(p, st)
+	if err := Fix(context.Background(), p, st, issues, yes); err == nil || !strings.Contains(err.Error(), old) {
+		t.Fatalf("expected an error naming the duplicate, got %v", err)
+	}
+	now, _ := os.ReadFile(st.Apps["emdash"].Path)
+	if string(now) != string(managed) || st.Apps["emdash"].Version != "2.0.0" {
+		t.Fatal("managed app was overwritten")
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal("duplicate file should be left in place")
+	}
+}
+
+// Important #4: never delete other tools' menu entries if an adoption failed.
+func TestFixKeepsForeignEntriesWhenAdoptionFails(t *testing.T) {
+	p, st := setup(t)
+	gearLeverMess(t, p)
+	orig := appimageExtractFails(t)
+	defer orig()
+	// emdash.appimage becomes unreadable: valid magic, garbage payload, fallback fails.
+	testutil.BuildAppImage(t, p.AppsDir, "emdash.appimage", testutil.FakeApp{Name: "Emdash", BadPayload: true})
+	issues, _ := Scan(p, st)
+	err := Fix(context.Background(), p, st, issues, yes)
+	if err == nil {
+		t.Fatal("expected adoption error")
+	}
+	if _, err := os.Stat(filepath.Join(p.ApplicationsDir, "emdash.desktop")); err != nil {
+		t.Fatal("foreign entry deleted although adoption failed")
+	}
+}
+
+func appimageExtractFails(t *testing.T) func() {
+	orig := appimage.Extract
+	appimage.Extract = func(context.Context, string, string) error { return errors.New("extract failed") }
+	return func() { appimage.Extract = orig }
 }

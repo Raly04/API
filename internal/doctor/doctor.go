@@ -103,6 +103,24 @@ func Scan(p state.Paths, st *state.State) ([]Issue, error) {
 	return issues, nil
 }
 
+// adopt installs an unmanaged AppImage in place, refusing to replace an app
+// glx already manages (e.g. an older leftover of the same application).
+func adopt(ctx context.Context, p state.Paths, st *state.State, path string) error {
+	info, err := appimage.Inspect(ctx, path)
+	if err != nil {
+		return err
+	}
+	id, _, err := integrate.ResolveID(info, path, "")
+	if err != nil {
+		return err
+	}
+	if a, ok := st.Apps[id]; ok {
+		return fmt.Errorf("%s: same application as %s (%s), already managed; delete it or add it with glx add --id", path, id, a.Path)
+	}
+	_, err = integrate.Install(ctx, p, st, path, integrate.Options{})
+	return err
+}
+
 func relatedIcons(p state.Paths, icon string) []string {
 	dir := filepath.Join(p.AppsDir, ".icons") + string(filepath.Separator)
 	if !strings.HasPrefix(icon, dir) {
@@ -139,11 +157,12 @@ func Fix(ctx context.Context, p state.Paths, st *state.State, issues []Issue, co
 	var errs []error
 	for _, is := range issues {
 		if is.Kind == Unmanaged {
-			if _, err := integrate.Install(ctx, p, st, is.Path, integrate.Options{}); err != nil {
+			if err := adopt(ctx, p, st, is.Path); err != nil {
 				errs = append(errs, err)
 			}
 		}
 	}
+	adoptFailed := len(errs) > 0
 	for _, is := range issues {
 		switch is.Kind {
 		case BrokenDesktop:
@@ -173,7 +192,9 @@ func Fix(ctx context.Context, p state.Paths, st *state.State, issues []Issue, co
 			foreign = append(foreign, is.Related...)
 		}
 	}
-	if len(foreign) > 0 && confirm("Supprimer ces fichiers créés par un autre outil ?", foreign) {
+	if len(foreign) > 0 && adoptFailed {
+		errs = append(errs, errors.New("menu entries of other tools kept because an AppImage could not be adopted"))
+	} else if len(foreign) > 0 && confirm("Supprimer ces fichiers créés par un autre outil ?", foreign) {
 		for _, f := range foreign {
 			if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 				errs = append(errs, err)
