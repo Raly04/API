@@ -208,7 +208,7 @@ func Integrate(p state.Paths, id string, app *state.App, info *appimage.Info) er
 		if info.IconExt != "svg" {
 			size = "256x256"
 			if cfg, _, err := image.DecodeConfig(bytes.NewReader(info.Icon)); err == nil {
-				size = fmt.Sprintf("%dx%d", cfg.Width, cfg.Height)
+				size = hicolorSize(max(cfg.Width, cfg.Height))
 			}
 		}
 		ipath := filepath.Join(p.IconsDir, size, "apps", "glx-"+id+"."+info.IconExt)
@@ -230,6 +230,22 @@ func Integrate(p state.Paths, id string, app *state.App, info *appimage.Info) er
 	}
 	app.Desktop, app.Icons = dpath, icons
 	return nil
+}
+
+// hicolorSizes are the PNG directories every hicolor index.theme declares;
+// icons in other directories (e.g. 1024x1024) are never looked up.
+var hicolorSizes = []int{16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512}
+
+// hicolorSize returns the largest standard directory not above px (min 16).
+// Desktops rescale the image, so the exact pixel size does not matter.
+func hicolorSize(px int) string {
+	best := hicolorSizes[0]
+	for _, s := range hicolorSizes {
+		if s <= px {
+			best = s
+		}
+	}
+	return fmt.Sprintf("%dx%d", best, best)
 }
 
 func writeAtomic(path string, data []byte, perm os.FileMode) error {

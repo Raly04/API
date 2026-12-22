@@ -249,3 +249,18 @@ func TestResolveID(t *testing.T) {
 		t.Fatalf("from filename: %q %q", id, name)
 	}
 }
+
+func TestIconDirIsStandardHicolorSize(t *testing.T) {
+	cases := map[int]string{1024: "512x512", 512: "512x512", 300: "256x256", 64: "64x64", 50: "48x48", 8: "16x16"}
+	for px, dir := range cases {
+		p, st, dl := env(t, "")
+		src := testutil.BuildAppImage(t, dl, "e.AppImage", testutil.FakeApp{Name: "Emdash", Icon: testutil.PNG(px, px)})
+		if _, err := Install(context.Background(), p, st, src, Options{}); err != nil {
+			t.Fatal(err)
+		}
+		want := filepath.Join(p.IconsDir, dir, "apps", "glx-emdash.png")
+		if got := st.Apps["emdash"].Icons; len(got) != 1 || got[0] != want {
+			t.Errorf("%dpx: icons = %v, want %s", px, got, want)
+		}
+	}
+}
