@@ -4,10 +4,15 @@
 pkgs.buildGoModule {
   pname = "glx";
   version = "0.1.0";
-  src = pkgs.lib.cleanSource ./.;
-  # Passer à un hash réel dès qu'il y a des dépendances dans go.mod
-  # (mettre pkgs.lib.fakeHash, lancer nix-build, recopier le hash affiché).
-  vendorHash = null;
+  # Exclut le cache Go local (.go/) et les fichiers de travail (.superpowers/).
+  src = pkgs.lib.cleanSourceWith {
+    src = pkgs.lib.cleanSource ./.;
+    filter = path: _type:
+      !(builtins.elem (baseNameOf path) [ ".go" ".superpowers" "result" ]);
+  };
+  # À recalculer quand go.mod change : mettre pkgs.lib.fakeHash,
+  # lancer nix-build, recopier le hash "got:".
+  vendorHash = "sha256-1QiqPYRYDQLn8+HcAlhqK0jTtbZOCjgSngmWwjkpTNg=";
   subPackages = [ "cmd/glx" ];
   env.CGO_ENABLED = 0;
   ldflags = [ "-s" "-w" ];
