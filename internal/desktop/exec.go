@@ -2,50 +2,69 @@ package desktop
 
 import "strings"
 
-// QuoteArg quotes s for an Exec value per the Desktop Entry specification.
+// QuoteArg encodes s as one Exec argument per the Desktop Entry spec.
+// Exec values are string-unescaped before the quoting rules apply, so inside
+// quotes `"`, backtick and `$` become `\\X` and a backslash becomes four;
+// `%` is doubled everywhere.
 func QuoteArg(s string) string {
+	s = strings.ReplaceAll(s, "%", "%%")
 	if s != "" && !strings.ContainsAny(s, " \t\n\"'\\><~|&;$*?#()`") {
 		return s
 	}
 	var b strings.Builder
 	b.WriteByte('"')
 	for _, r := range s {
-		if r == '"' || r == '`' || r == '$' || r == '\\' {
-			b.WriteByte('\\')
+		switch r {
+		case '\\':
+			b.WriteString(`\\\\`)
+		case '"', '`', '$':
+			b.WriteString(`\\`)
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
 		}
-		b.WriteRune(r)
 	}
 	b.WriteByte('"')
 	return b.String()
 }
 
-// tokens splits an Exec value on unquoted whitespace, keeping each token's raw text.
+// tokens splits an Exec value on unquoted whitespace, keeping each token's raw
+// text. Inside quotes it skips both spec escapes (`\\X`, `\\\\\\\\`) and the
+// single-backslash form other tools write.
 func tokens(value string) []string {
 	var toks []string
 	var cur strings.Builder
-	inQuote, escaped, has := false, false, false
-	for _, r := range value {
+	inQuote := false
+	flush := func() {
+		if cur.Len() > 0 {
+			toks = append(toks, cur.String())
+			cur.Reset()
+		}
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
 		switch {
-		case escaped:
-			escaped = false
-		case inQuote && r == '\\':
-			escaped = true
-		case r == '"':
-			inQuote = !inQuote
-		case !inQuote && (r == ' ' || r == '\t'):
-			if has {
-				toks = append(toks, cur.String())
-				cur.Reset()
-				has = false
+		case inQuote && c == '\\':
+			n := 2 // single-backslash escape: \X
+			if i+1 < len(value) && value[i+1] == '\\' {
+				n = 3 // \\X
+				if i+3 < len(value) && value[i+2] == '\\' && value[i+3] == '\\' {
+					n = 4 // \\\\ (literal backslash)
+				}
 			}
+			end := min(i+n, len(value))
+			cur.WriteString(value[i:end])
+			i = end - 1
+			continue
+		case c == '"':
+			inQuote = !inQuote
+		case !inQuote && (c == ' ' || c == '\t'):
+			flush()
 			continue
 		}
-		cur.WriteRune(r)
-		has = true
+		cur.WriteByte(c)
 	}
-	if has {
-		toks = append(toks, cur.String())
-	}
+	flush()
 	return toks
 }
 
@@ -84,5 +103,6 @@ func RewriteExec(f *File, exe, wrapper string) {
 			f.Set(g, "Exec", RewriteExecLine(v, exe, wrapper))
 		}
 	}
-	f.Set(MainGroup, "TryExec", exe) // TryExec is a plain path, never quoted
+	// TryExec is a plain string: no Exec quoting, only string escaping.
+	f.Set(MainGroup, "TryExec", strings.ReplaceAll(exe, `\`, `\\`))
 }
